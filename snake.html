@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Snake</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 36px;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      color: #39ff14;
+      text-shadow: 0 0 20px #39ff1488;
+      margin-bottom: 14px;
+    }
+
+    /* ── Marcadores ── */
+    #marcadores {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 16px;
+    }
+
+    .marca {
+      text-align: center;
+    }
+
+    .marca-label {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #555;
+    }
+
+    .marca-valor {
+      font-size: 28px;
+      font-weight: bold;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    #puntaje  { color: #39ff14; }
+    #record   { color: #ff9500; }
+
+    /* ── Canvas ── */
+    #canvas-wrap {
+      position: relative;
+      border: 2px solid #222;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 0 40px #39ff1422, 0 0 80px #00000088;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* Overlay de pausa/inicio */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    #overlay p {
+      font-size: 15px;
+      color: #888;
+      letter-spacing: 2px;
+    }
+
+    /* ── Botones ── */
+    .botones {
+      display: flex;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 11px 28px;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    #btnIniciar {
+      background: #39ff14;
+      color: #0f0f0f;
+      box-shadow: 0 0 16px #39ff1466;
+    }
+
+    #btnIniciar:hover { box-shadow: 0 0 28px #39ff14aa; }
+
+    #btnPausa {
+      background: #222;
+      color: #aaa;
+      border: 1px solid #333;
+    }
+
+    #btnPausa:hover { background: #2a2a2a; color: #fff; }
+
+    /* ── Controles móvil ── */
+    #dpad {
+      display: none;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+      margin-top: 18px;
+    }
+
+    .dpad-btn {
+      width: 52px;
+      height: 52px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      font-size: 22px;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .dpad-btn:active { background: #39ff1422; color: #39ff14; }
+
+    @media (max-width: 540px) {
+      #dpad { display: grid; }
+      h1    { font-size: 26px; letter-spacing: 5px; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>Snake</h1>
+
+<div id="marcadores">
+  <div class="marca">
+    <div class="marca-label">Puntaje</div>
+    <div class="marca-valor" id="puntaje">0</div>
+  </div>
+  <div class="marca">
+    <div class="marca-label">Récord</div>
+    <div class="marca-valor" id="record">0</div>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="canvas" width="400" height="400"></canvas>
+
+  <div id="overlay">
+    <p>PRESIONA INICIAR PARA JUGAR</p>
+    <p style="font-size:12px; color:#444;">← ↑ → ↓ · W A S D para mover</p>
+  </div>
+</div>
+
+<div class="botones">
+  <button id="btnIniciar" onclick="iniciarJuego()">▶ Iniciar</button>
+  <button id="btnPausa"   onclick="togglePausa()" disabled>⏸ Pausa</button>
+</div>
+
+<!-- D-Pad táctil para móvil -->
+<div id="dpad">
+  <div></div>
+  <div class="dpad-btn" onclick="cambiarDir(0,-1)">▲</div>
+  <div></div>
+  <div class="dpad-btn" onclick="cambiarDir(-1,0)">◀</div>
+  <div class="dpad-btn" onclick="cambiarDir(0,1)">▼</div>
+  <div class="dpad-btn" onclick="cambiarDir(1,0)">▶</div>
+</div>
+
+<script>
+  const canvas  = document.getElementById('canvas');
+  const ctx     = canvas.getContext('2d');
+  const TAM     = 20;          // tamaño de cada celda en px
+  const COLS    = canvas.width  / TAM;   // 20
+  const FILAS   = canvas.height / TAM;   // 20
+  const VEL_BASE = 120;        // ms entre frames
+
+  let serpiente, dir, dirSig, comida, puntaje, record, loop, pausado, vivo;
+
+  // ── Colores ──────────────────────────────────
+  const COLOR_BG      = '#111';
+  const COLOR_GRID    = '#161616';
+  const COLOR_CABEZA  = '#39ff14';
+  const COLOR_CUERPO  = '#27b30e';
+  const COLOR_COMIDA  = '#ff4444';
+  const COLOR_COMIDA2 = '#ff8800';  // brillo comida
+
+  // ── Record ───────────────────────────────────
+  function cargarRecord(){
+    record = parseInt(localStorage.getItem('snakeRecord')) || 0;
+    document.getElementById('record').textContent = record;
+  }
+
+  function guardarRecord(){
+    if(puntaje > record){
+      record = puntaje;
+      localStorage.setItem('snakeRecord', record);
+      document.getElementById('record').textContent = record;
+    }
+  }
+
+  // ── Iniciar ───────────────────────────────────
+  function iniciarJuego(){
+    clearInterval(loop);
+    pausado = false;
+    vivo    = true;
+
+    serpiente = [
+      { x:10, y:10 },
+      { x:9,  y:10 },
+      { x:8,  y:10 }
+    ];
+    dir    = { x:1, y:0 };
+    dirSig = { x:1, y:0 };
+    puntaje = 0;
+    document.getElementById('puntaje').textContent = 0;
+
+    spawnComida();
+    document.getElementById('overlay').style.display = 'none';
+    document.getElementById('btnPausa').disabled = false;
+    document.getElementById('btnPausa').textContent = '⏸ Pausa';
+
+    loop = setInterval(tick, VEL_BASE);
+  }
+
+  // ── Spawn comida ──────────────────────────────
+  function spawnComida(){
+    let pos;
+    do {
+      pos = {
+        x: Math.floor(Math.random() * COLS),
+        y: Math.floor(Math.random() * FILAS)
+      };
+    } while(serpiente.some(function(s){ return s.x===pos.x && s.y===pos.y; }));
+    comida = pos;
+  }
+
+  // ── Tick principal ────────────────────────────
+  function tick(){
+    if(pausado || !vivo) return;
+
+    dir = { x: dirSig.x, y: dirSig.y };
+
+    let cabeza = { x: serpiente[0].x + dir.x, y: serpiente[0].y + dir.y };
+
+    // Colisión con paredes
+    if(cabeza.x < 0 || cabeza.x >= COLS || cabeza.y < 0 || cabeza.y >= FILAS){
+      gameOver(); return;
+    }
+
+    // Colisión consigo misma
+    if(serpiente.some(function(s){ return s.x===cabeza.x && s.y===cabeza.y; })){
+      gameOver(); return;
+    }
+
+    serpiente.unshift(cabeza);
+
+    // ¿Comió?
+    if(cabeza.x === comida.x && cabeza.y === comida.y){
+      puntaje += 10;
+      document.getElementById('puntaje').textContent = puntaje;
+      spawnComida();
+    } else {
+      serpiente.pop();
+    }
+
+    dibujar();
+  }
+
+  // ── Dibujar ───────────────────────────────────
+  function dibujar(){
+    // Fondo
+    ctx.fillStyle = COLOR_BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Grid sutil
+    ctx.strokeStyle = COLOR_GRID;
+    ctx.lineWidth = 0.5;
+    for(let x = 0; x <= canvas.width; x += TAM){
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+    for(let y = 0; y <= canvas.height; y += TAM){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+
+    // Comida (círculo con brillo)
+    let cx = comida.x * TAM + TAM/2;
+    let cy = comida.y * TAM + TAM/2;
+    let grad = ctx.createRadialGradient(cx-3, cy-3, 1, cx, cy, TAM/2);
+    grad.addColorStop(0, COLOR_COMIDA2);
+    grad.addColorStop(1, COLOR_COMIDA);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, TAM/2 - 2, 0, Math.PI*2);
+    ctx.fill();
+
+    // Serpiente
+    serpiente.forEach(function(seg, i){
+      let x = seg.x * TAM;
+      let y = seg.y * TAM;
+      let r = i === 0 ? 6 : 3;   // cabeza más redondeada
+
+      ctx.fillStyle = i === 0 ? COLOR_CABEZA : COLOR_CUERPO;
+      ctx.beginPath();
+      ctx.roundRect(x+1, y+1, TAM-2, TAM-2, r);
+      ctx.fill();
+
+      // Brillo en cabeza
+      if(i === 0){
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.beginPath();
+        ctx.roundRect(x+3, y+3, TAM/2-2, TAM/2-2, 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  // ── Game Over ────────────────────────────────
+  function gameOver(){
+    vivo = false;
+    clearInterval(loop);
+    guardarRecord();
+
+    document.getElementById('btnPausa').disabled = true;
+
+    setTimeout(function(){
+      let esRecord = puntaje > 0 && puntaje >= record;
+      Swal.fire({
+        title: '💀 Game Over',
+        html: (esRecord
+          ? '<b style="color:#ff9500">¡Nuevo récord!</b><br>'
+          : '') +
+          'Puntaje: <b>' + puntaje + '</b><br>' +
+          'Récord: <b>' + record + '</b>',
+        icon: 'error',
+        background: '#1a1a1a',
+        color: '#fff',
+        confirmButtonText: '▶ Jugar de nuevo',
+        confirmButtonColor: '#39ff14',
+        showCancelButton: true,
+        cancelButtonText: 'Salir',
+        cancelButtonColor: '#333',
+      }).then(function(r){
+        if(r.isConfirmed) iniciarJuego();
+        else {
+          document.getElementById('overlay').style.display = 'flex';
+        }
+      });
+    }, 200);
+  }
+
+  // ── Pausa ────────────────────────────────────
+  function togglePausa(){
+    if(!vivo) return;
+    pausado = !pausado;
+    document.getElementById('btnPausa').textContent = pausado ? '▶ Continuar' : '⏸ Pausa';
+
+    if(pausado){
+      // Dibujar texto de pausa sobre el canvas
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 24px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('PAUSA', canvas.width/2, canvas.height/2);
+    } else {
+      dibujar();
+    }
+  }
+
+  // ── Cambiar dirección ────────────────────────
+  function cambiarDir(dx, dy){
+    // No permitir invertir dirección
+    if(dx !== 0 && dx === -dir.x) return;
+    if(dy !== 0 && dy === -dir.y) return;
+    dirSig = { x: dx, y: dy };
+  }
+
+  // ── Teclado ───────────────────────────────────
+  document.addEventListener('keydown', function(e){
+    switch(e.key){
+      case 'ArrowUp':    case 'w': case 'W': e.preventDefault(); cambiarDir(0,-1); break;
+      case 'ArrowDown':  case 's': case 'S': e.preventDefault(); cambiarDir(0, 1); break;
+      case 'ArrowLeft':  case 'a': case 'A': e.preventDefault(); cambiarDir(-1,0); break;
+      case 'ArrowRight': case 'd': case 'D': e.preventDefault(); cambiarDir( 1,0); break;
+      case ' ':          e.preventDefault(); if(vivo) togglePausa(); break;
+    }
+  });
+
+  // ── Swipe en móvil ────────────────────────────
+  let touchX, touchY;
+  canvas.addEventListener('touchstart', function(e){
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive:true });
+
+  canvas.addEventListener('touchend', function(e){
+    let dx = e.changedTouches[0].clientX - touchX;
+    let dy = e.changedTouches[0].clientY - touchY;
+    if(Math.abs(dx) > Math.abs(dy)){
+      cambiarDir(dx > 0 ? 1 : -1, 0);
+    } else {
+      cambiarDir(0, dy > 0 ? 1 : -1);
+    }
+  }, { passive:true });
+
+  // ── Arrancar ──────────────────────────────────
+  cargarRecord();
+
+  // Dibujar tablero inicial vacío
+  ctx.fillStyle = COLOR_BG;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Sopa de Letras</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f4f8;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 { margin-bottom: 6px; }
+
+    #subtitulo {
+      color: #555;
+      margin-bottom: 20px;
+      font-size: 15px;
+    }
+
+    #juego {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    /* ── Cuadrícula ── */
+    #cuadricula {
+      display: grid;
+      grid-template-columns: repeat(12, 38px);
+      gap: 3px;
+      user-select: none;
+    }
+
+    .celda {
+      width: 38px;
+      height: 38px;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .celda:hover      { background: #e3f2fd; }
+    .celda.seleccion  { background: #90caf9; }
+    .celda.encontrada { background: #a5d6a7; color: #1b5e20; border-color: #4CAF50; cursor: default; }
+
+    /* Pista: parpadea en amarillo */
+    .celda.pista {
+      background: #fff176;
+      border-color: #f9a825;
+      animation: parpadeo 0.6s ease 3;
+    }
+
+    @keyframes parpadeo {
+      0%,100% { background: #fff176; }
+      50%      { background: #ffee58; transform: scale(1.18); }
+    }
+
+    /* ── Lista de palabras ── */
+    #lista {
+      text-align: left;
+      min-width: 170px;
+    }
+
+    #lista h2 {
+      margin-top: 0;
+      font-size: 16px;
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    .palabra-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      margin-bottom: 6px;
+      background: white;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .palabra-item.encontrada {
+      background: #e8f5e9;
+      border-color: #4CAF50;
+      color: #2e7d32;
+      text-decoration: line-through;
+    }
+
+    /* Botón de pista por palabra */
+    .btn-pista {
+      padding: 3px 9px;
+      font-size: 13px;
+      background: #FF9800;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-pista:hover   { background: #e65100; }
+    .btn-pista:disabled {
+      background: #ccc;
+      cursor: default;
+    }
+
+    #progreso {
+      margin-top: 14px;
+      font-size: 15px;
+      color: #555;
+    }
+
+    .botones {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button.principal {
+      padding: 10px 28px;
+      background: #1976D2;
+      color: white;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button.principal:hover { background: #1565C0; }
+  </style>
+</head>
+<body>
+
+  <h1>🔤 Sopa de Letras</h1>
+  <p id="subtitulo">Tema: Animales — Selecciona las palabras con el mouse</p>
+
+  <div id="juego">
+    <div id="cuadricula"></div>
+    <div id="lista">
+      <h2>Palabras a encontrar:</h2>
+      <div id="listaPalabras"></div>
+      <div id="progreso"></div>
+      <div class="botones">
+        <button class="principal" onclick="nuevaPartida()">Nueva partida</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PALABRAS = ['PERRO','GATO','LEON','OSO','TIGRE','LOBO','ZORRO','AGUILA','SERPIENTE','DELFIN'];
+    const FILAS = 12;
+    const COLS  = 12;
+    const LS_KEY = 'sopaProgreso';
+
+    let grilla      = [];
+    let posiciones  = {};   // palabra → [{f,c}, ...]
+    let colocadas   = {};   // "f,c" → palabra
+    let encontradas = [];
+    let seleccion   = [];
+    let arrastrando = false;
+
+    // ── LocalStorage ──────────────────────────────
+    function guardarProgreso() {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        grilla:      grilla,
+        posiciones:  posiciones,
+        colocadas:   colocadas,
+        encontradas: encontradas
+      }));
+    }
+
+    function cargarProgreso() {
+      let raw = localStorage.getItem(LS_KEY);
+      if (!raw) return false;
+      try {
+        let data = JSON.parse(raw);
+        grilla      = data.grilla;
+        posiciones  = data.posiciones;
+        colocadas   = data.colocadas;
+        encontradas = data.encontradas;
+        return true;
+      } catch(e) { return false; }
+    }
+
+    function borrarProgreso() {
+      localStorage.removeItem(LS_KEY);
+    }
+
+    // ── Iniciar ───────────────────────────────────
+    function iniciar() {
+      // Intentar restaurar partida guardada
+      if (cargarProgreso()) {
+        renderCuadricula();
+        renderLista();
+        // Re-marcar las celdas ya encontradas
+        encontradas.forEach(function(p) {
+          posiciones[p].forEach(function(pos) {
+            let celda = getCelda(pos.f, pos.c);
+            if (celda) celda.classList.add('encontrada');
+          });
+        });
+        return;
+      }
+      generarTablero();
+    }
+
+    function nuevaPartida() {
+      borrarProgreso();
+      grilla = []; posiciones = {}; colocadas = {}; encontradas = []; seleccion = []; arrastrando = false;
+      generarTablero();
+    }
+
+    function generarTablero() {
+      const letras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      for (let f = 0; f < FILAS; f++) {
+        grilla[f] = [];
+        for (let c = 0; c < COLS; c++) {
+          grilla[f][c] = letras[Math.floor(Math.random() * letras.length)];
+        }
+      }
+      PALABRAS.forEach(function(p) { colocarPalabra(p); });
+      guardarProgreso();
+      renderCuadricula();
+      renderLista();
+    }
+
+    // ── Colocar palabra ───────────────────────────
+    function colocarPalabra(palabra) {
+      const dirs = [[0,1],[1,0],[1,1],[0,-1],[-1,0],[-1,-1],[1,-1],[-1,1]];
+      let intentos = 0;
+      while (intentos < 300) {
+        intentos++;
+        let dir = dirs[Math.floor(Math.random() * dirs.length)];
+        let df = dir[0], dc = dir[1];
+        let f0 = Math.floor(Math.random() * FILAS);
+        let c0 = Math.floor(Math.random() * COLS);
+        let fFin = f0 + df * (palabra.length - 1);
+        let cFin = c0 + dc * (palabra.length - 1);
+        if (fFin < 0 || fFin >= FILAS || cFin < 0 || cFin >= COLS) continue;
+
+        let ok = true;
+        for (let i = 0; i < palabra.length; i++) {
+          let f = f0 + df * i, c = c0 + dc * i;
+          if (colocadas[f+','+c] && grilla[f][c] !== palabra[i]) { ok = false; break; }
+        }
+        if (!ok) continue;
+
+        posiciones[palabra] = [];
+        for (let i = 0; i < palabra.length; i++) {
+          let f = f0 + df * i, c = c0 + dc * i;
+          grilla[f][c] = palabra[i];
+          colocadas[f+','+c] = palabra;
+          posiciones[palabra].push({f: f, c: c});
+        }
+        return;
+      }
+    }
+
+    // ── Render cuadrícula ─────────────────────────
+    function renderCuadricula() {
+      let div = document.getElementById('cuadricula');
+      div.innerHTML = '';
+      for (let f = 0; f < FILAS; f++) {
+        for (let c = 0; c < COLS; c++) {
+          let celda = document.createElement('div');
+          celda.className = 'celda';
+          celda.textContent = grilla[f][c];
+          celda.setAttribute('data-f', f);
+          celda.setAttribute('data-c', c);
+          celda.addEventListener('mousedown',  function(e) { e.preventDefault(); iniciarSel(this); });
+          celda.addEventListener('mouseenter', function()  { continuarSel(this); });
+          celda.addEventListener('mouseup',    function()  { terminarSel(); });
+          div.appendChild(celda);
+        }
+      }
+      document.addEventListener('mouseup', terminarSel);
+    }
+
+    function getCelda(f, c) {
+      return document.querySelector('.celda[data-f="'+f+'"][data-c="'+c+'"]');
+    }
+
+    // ── Render lista ──────────────────────────────
+    function renderLista() {
+      let div = document.getElementById('listaPalabras');
+      div.innerHTML = '';
+      PALABRAS.forEach(function(p) {
+        let yaEncontrada = encontradas.includes(p);
+        let item = document.createElement('div');
+        item.className = 'palabra-item' + (yaEncontrada ? ' encontrada' : '');
+        item.id = 'pal-' + p;
+
+        let texto = document.createElement('span');
+        texto.textContent = p;
+
+        let btn = document.createElement('button');
+        btn.className = 'btn-pista';
+        btn.textContent = '💡 Pista';
+        btn.disabled = yaEncontrada;
+        btn.onclick = function() { mostrarPista(p, btn); };
+
+        item.appendChild(texto);
+        item.appendChild(btn);
+        div.appendChild(item);
+      });
+      actualizarProgreso();
+    }
+
+    function actualizarProgreso() {
+      document.getElementById('progreso').textContent =
+        'Encontradas: ' + encontradas.length + ' / ' + PALABRAS.length;
+    }
+
+    // ── Pista ─────────────────────────────────────
+    function mostrarPista(palabra, btn) {
+      let pos = posiciones[palabra];
+      if (!pos || pos.length === 0) return;
+
+      // Elegir una celda aleatoria de la palabra que NO esté ya marcada
+      let opciones = pos.filter(function(p) {
+        let celda = getCelda(p.f, p.c);
+        return celda && !celda.classList.contains('encontrada') && !celda.classList.contains('pista');
+      });
+      if (opciones.length === 0) opciones = pos; // si todas ya tienen pista usar cualquiera
+
+      let elegida = opciones[Math.floor(Math.random() * opciones.length)];
+      let celda = getCelda(elegida.f, elegida.c);
+      if (!celda) return;
+
+      // Deshabilitar el botón brevemente para no spamear
+      btn.disabled = true;
+
+      celda.classList.add('pista');
+
+      // Quitar la clase pista tras la animación (3 parpadeos × 0.6s = 1.8s)
+      setTimeout(function() {
+        celda.classList.remove('pista');
+        if (!encontradas.includes(palabra)) btn.disabled = false;
+      }, 2000);
+    }
+
+    // ── Selección con mouse ────────────────────────
+    function iniciarSel(celda) {
+      if (celda.classList.contains('encontrada')) return;
+      arrastrando = true;
+      seleccion = [];
+      limpiarSeleccion();
+      seleccion.push(celda);
+      celda.classList.add('seleccion');
+    }
+
+    function continuarSel(celda) {
+      if (!arrastrando) return;
+      if (celda.classList.contains('encontrada')) return;
+      if (seleccion.length === 0) return;
+
+      let primera = seleccion[0];
+      let f0 = parseInt(primera.getAttribute('data-f'));
+      let c0 = parseInt(primera.getAttribute('data-c'));
+      let f1 = parseInt(celda.getAttribute('data-f'));
+      let c1 = parseInt(celda.getAttribute('data-c'));
+      let df = f1 - f0, dc = c1 - c0;
+      if (df !== 0 && dc !== 0 && Math.abs(df) !== Math.abs(dc)) return;
+
+      let len = Math.max(Math.abs(df), Math.abs(dc));
+      if (len === 0) return;
+      let uf = df / len, uc = dc / len;
+
+      limpiarSeleccion();
+      seleccion = [];
+      for (let i = 0; i <= len; i++) {
+        let tf = f0 + Math.round(uf * i);
+        let tc = c0 + Math.round(uc * i);
+        let t = getCelda(tf, tc);
+        if (t && !t.classList.contains('encontrada')) {
+          t.classList.add('seleccion');
+          seleccion.push(t);
+        }
+      }
+    }
+
+    function terminarSel() {
+      if (!arrastrando) return;
+      arrastrando = false;
+
+      let palabraSel = seleccion.map(function(c) { return c.textContent; }).join('');
+      let palabraInv = palabraSel.split('').reverse().join('');
+
+      let encontrada = null;
+      if (PALABRAS.includes(palabraSel) && !encontradas.includes(palabraSel)) encontrada = palabraSel;
+      else if (PALABRAS.includes(palabraInv) && !encontradas.includes(palabraInv)) encontrada = palabraInv;
+
+      if (encontrada) {
+        seleccion.forEach(function(c) {
+          c.classList.remove('seleccion');
+          c.classList.add('encontrada');
+        });
+        encontradas.push(encontrada);
+
+        // Actualizar lista y deshabilitar su botón de pista
+        let item = document.getElementById('pal-' + encontrada);
+        if (item) {
+          item.className = 'palabra-item encontrada';
+          let btn = item.querySelector('.btn-pista');
+          if (btn) btn.disabled = true;
+        }
+        actualizarProgreso();
+        guardarProgreso();
+
+        if (encontradas.length === PALABRAS.length) {
+          borrarProgreso();
+          setTimeout(function() {
+            Swal.fire({
+              title: '¡Felicidades! 🎉',
+              text: '¡Encontraste todas las palabras!',
+              icon: 'success',
+              confirmButtonText: 'Jugar de nuevo'
+            }).then(function() { nuevaPartida(); });
+          }, 300);
+        } else {
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: '¡' + encontrada + '! ✔',
+            showConfirmButton: false,
+            timer: 1200
+          });
+        }
+      } else {
+        limpiarSeleccion();
+      }
+
+      seleccion = [];
+    }
+
+    function limpiarSeleccion() {
+      document.querySelectorAll('.celda.seleccion').forEach(function(c) {
+        c.classList.remove('seleccion');
+      });
+    }
+
+    // ── Arrancar ───────────────────────────────────
+    iniciar();
+  </script>
+
+</body>
+</html>

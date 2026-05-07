@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Crucigrama</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f4f8;
+      padding: 24px 16px;
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 { font-size: 28px; margin-bottom: 4px; }
+
+    #saludo {
+      font-size: 15px;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    /* ── Botones ── */
+    .botones {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 9px 22px;
+      font-size: 14px;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+      color: white;
+    }
+
+    #btnValidar  { background: #2e7d32; }
+    #btnValidar:hover  { background: #1b5e20; }
+    #btnLimpiar  { background: #1565c0; }
+    #btnLimpiar:hover  { background: #0d47a1; }
+    #btnNombre   { background: #6a1b9a; }
+    #btnNombre:hover   { background: #4a148c; }
+
+    /* ── Layout principal ── */
+    #app {
+      display: flex;
+      justify-content: center;
+      gap: 36px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    /* ── Cuadrícula ── */
+    #grid-wrap {
+      overflow-x: auto;
+    }
+
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(13, 36px);
+      grid-template-rows:    repeat(13, 36px);
+      gap: 2px;
+    }
+
+    .celda-vacia {
+      width: 36px;
+      height: 36px;
+      background: #2c2c2c;
+      border-radius: 3px;
+    }
+
+    .celda {
+      width: 36px;
+      height: 36px;
+      position: relative;
+      background: white;
+      border: 1.5px solid #aaa;
+      border-radius: 3px;
+    }
+
+    .celda .num {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      font-size: 8px;
+      font-weight: bold;
+      color: #333;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .celda input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 15px;
+      font-weight: bold;
+      text-transform: uppercase;
+      color: #111;
+      outline: none;
+      padding-top: 6px;
+      cursor: pointer;
+    }
+
+    .celda input:focus { background: #e3f2fd; }
+
+    /* Estados de validación */
+    .celda.correcta { background: #c8e6c9; border-color: #388e3c; }
+    .celda.correcta input { color: #1b5e20; }
+    .celda.incorrecta { background: #ffcdd2; border-color: #c62828; }
+    .celda.incorrecta input { color: #b71c1c; }
+
+    /* ── Pistas ── */
+    #pistas {
+      min-width: 260px;
+      max-width: 320px;
+    }
+
+    #pistas h2 {
+      font-size: 16px;
+      margin-bottom: 10px;
+      color: #222;
+      border-bottom: 2px solid #ccc;
+      padding-bottom: 6px;
+    }
+
+    .grupo-pistas { margin-bottom: 16px; }
+
+    .grupo-pistas h3 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #777;
+      margin-bottom: 8px;
+    }
+
+    .pista-item {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .pista-item .pnum {
+      font-weight: bold;
+      color: #1565c0;
+      min-width: 22px;
+    }
+
+    .pista-item.resuelta .pnum,
+    .pista-item.resuelta span { color: #2e7d32; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>✏️ Crucigrama</h1>
+  <p id="saludo">Cargando…</p>
+</header>
+
+<div class="botones">
+  <button id="btnValidar" onclick="validar()">✔ Validar respuestas</button>
+  <button id="btnLimpiar" onclick="limpiar()">↺ Limpiar todo</button>
+  <button id="btnNombre" onclick="pedirNombre()">👤 Cambiar nombre</button>
+</div>
+
+<div id="app">
+  <div id="grid-wrap"><div id="grid"></div></div>
+  <div id="pistas">
+    <h2>Pistas</h2>
+    <div class="grupo-pistas">
+      <h3>→ Horizontales</h3>
+      <div id="pistas-h"></div>
+    </div>
+    <div class="grupo-pistas">
+      <h3>↓ Verticales</h3>
+      <div id="pistas-v"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  DISEÑO DEL CRUCIGRAMA  (13 × 13, base 0)
+//  Cada palabra: { num, dir, fila, col, respuesta, pista }
+// ═══════════════════════════════════════════════
+const PALABRAS = [
+  // HORIZONTALES
+  { num:1,  dir:'H', fila:0, col:0,  respuesta:'JAVASCRIPT', pista:'Lenguaje de programación web por excelencia' },
+  { num:4,  dir:'H', fila:2, col:0,  respuesta:'HTML',       pista:'Lenguaje de marcado de páginas web' },
+  { num:5,  dir:'H', fila:4, col:2,  respuesta:'INTERNET',   pista:'Red global de computadoras' },
+  { num:7,  dir:'H', fila:6, col:0,  respuesta:'PYTHON',     pista:'Lenguaje popular en ciencia de datos' },
+  { num:9,  dir:'H', fila:8, col:1,  respuesta:'MEMORIA',    pista:'RAM, por ejemplo' },
+  { num:11, dir:'H', fila:10,col:0,  respuesta:'SERVIDOR',   pista:'Equipo que provee servicios en red' },
+  { num:13, dir:'H', fila:12,col:3,  respuesta:'COOKIE',     pista:'Pequeño archivo que guarda datos en el navegador' },
+
+  // VERTICALES
+  { num:1,  dir:'V', fila:0, col:0,  respuesta:'JAVA',       pista:'"Escríbelo una vez, ejecútalo en cualquier lugar"' },
+  { num:2,  dir:'V', fila:0, col:4,  respuesta:'SISTEMA',    pista:'Conjunto organizado de partes que interactúan' },
+  { num:3,  dir:'V', fila:0, col:9,  respuesta:'TECLADO',    pista:'Periférico de entrada de texto' },
+  { num:6,  dir:'V', fila:4, col:2,  respuesta:'IP',         pista:'Dirección que identifica un dispositivo en red' },
+  { num:8,  dir:'V', fila:6, col:5,  respuesta:'HOJA',       pista:'En Excel, pestaña de trabajo' },
+  { num:10, dir:'V', fila:8, col:7,  respuesta:'RED',        pista:'Infraestructura de conexión entre equipos' },
+  { num:12, dir:'V', fila:10,col:0,  respuesta:'SSD',        pista:'Tipo de almacenamiento sin partes móviles' },
+];
+
+const FILAS = 13;
+const COLS  = 13;
+
+// ─── Construir mapa de celdas ───────────────────
+// mapa[f][c] = { letra, inputs: [] }
+let mapa = {};
+
+function keyM(f,c){ return f+','+c; }
+
+PALABRAS.forEach(function(p){
+  for(let i = 0; i < p.respuesta.length; i++){
+    let f = p.dir==='H' ? p.fila        : p.fila + i;
+    let c = p.dir==='H' ? p.col + i     : p.col;
+    let k = keyM(f,c);
+    if(!mapa[k]) mapa[k] = { letra: p.respuesta[i], num: null, inputs:[] };
+  }
+  // Número en la primera celda
+  let k0 = keyM(p.fila, p.col);
+  if(mapa[k0] && !mapa[k0].num) mapa[k0].num = p.num;
+});
+
+// ─── Render de la cuadrícula ───────────────────
+function renderGrid(){
+  let grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  for(let f = 0; f < FILAS; f++){
+    for(let c = 0; c < COLS; c++){
+      let k = keyM(f,c);
+      if(mapa[k]){
+        let div = document.createElement('div');
+        div.className = 'celda';
+        div.id = 'celda-'+k;
+
+        if(mapa[k].num){
+          let num = document.createElement('span');
+          num.className = 'num';
+          num.textContent = mapa[k].num;
+          div.appendChild(num);
+        }
+
+        let inp = document.createElement('input');
+        inp.type = 'text';
+        inp.maxLength = 1;
+        inp.setAttribute('data-key', k);
+        inp.addEventListener('input', function(){
+          this.value = this.value.toUpperCase().replace(/[^A-ZÁÉÍÓÚÑ]/g,'');
+          guardarEstado();
+          avanzarFoco(f, c);
+        });
+        inp.addEventListener('keydown', function(e){
+          if(e.key==='Backspace' && this.value==='') retrocederFoco(f,c);
+        });
+
+        div.appendChild(inp);
+        mapa[k].inputs.push(inp);
+        grid.appendChild(div);
+      } else {
+        let vacia = document.createElement('div');
+        vacia.className = 'celda-vacia';
+        grid.appendChild(vacia);
+      }
+    }
+  }
+}
+
+// Avanzar foco al siguiente input en la misma dirección
+let focusDir = 'H'; // dirección activa
+
+function avanzarFoco(f,c){
+  let nf = focusDir==='H' ? f   : f+1;
+  let nc = focusDir==='H' ? c+1 : c;
+  let k = keyM(nf,nc);
+  if(mapa[k] && mapa[k].inputs[0]) mapa[k].inputs[0].focus();
+}
+
+function retrocederFoco(f,c){
+  let nf = focusDir==='H' ? f   : f-1;
+  let nc = focusDir==='H' ? c-1 : c;
+  let k = keyM(nf,nc);
+  if(mapa[k] && mapa[k].inputs[0]){
+    let inp = mapa[k].inputs[0];
+    inp.focus();
+    setTimeout(function(){ inp.setSelectionRange(1,1); },0);
+  }
+}
+
+// Al hacer foco en una celda, detectar dirección
+document.addEventListener('focusin', function(e){
+  if(!e.target.matches('input[data-key]')) return;
+  let k = e.target.getAttribute('data-key');
+  let parts = k.split(',');
+  let f = parseInt(parts[0]), c = parseInt(parts[1]);
+  // ¿Pertenece a H o V o ambas?
+  let tieneH = mapa[keyM(f,c+1)] || mapa[keyM(f,c-1)];
+  let tieneV = mapa[keyM(f+1,c)] || mapa[keyM(f-1,c)];
+  if(tieneH && !tieneV) focusDir='H';
+  else if(tieneV && !tieneH) focusDir='V';
+  // Si tiene ambas, conservar la dirección previa
+});
+
+// ─── Render de pistas ──────────────────────────
+function renderPistas(){
+  let divH = document.getElementById('pistas-h');
+  let divV = document.getElementById('pistas-v');
+  divH.innerHTML = ''; divV.innerHTML = '';
+
+  PALABRAS.forEach(function(p){
+    let item = document.createElement('div');
+    item.className = 'pista-item';
+    item.id = 'pista-'+p.dir+'-'+p.num;
+    item.innerHTML = '<span class="pnum">'+p.num+'.</span><span>'+p.pista+'</span>';
+    item.style.cursor = 'pointer';
+    item.addEventListener('click', function(){ irAPista(p); });
+    (p.dir==='H' ? divH : divV).appendChild(item);
+  });
+}
+
+function irAPista(p){
+  focusDir = p.dir;
+  let k = keyM(p.fila, p.col);
+  if(mapa[k] && mapa[k].inputs[0]) mapa[k].inputs[0].focus();
+}
+
+// ─── Validar ───────────────────────────────────
+function validar(){
+  // Quitar clases previas
+  document.querySelectorAll('.celda').forEach(function(d){
+    d.classList.remove('correcta','incorrecta');
+  });
+  document.querySelectorAll('.pista-item').forEach(function(d){
+    d.classList.remove('resuelta');
+  });
+
+  let totalPalabras  = PALABRAS.length;
+  let correctas      = 0;
+  let algunaRespuesta = false;
+
+  PALABRAS.forEach(function(p){
+    let palabraUsuario = '';
+    for(let i = 0; i < p.respuesta.length; i++){
+      let f = p.dir==='H' ? p.fila    : p.fila+i;
+      let c = p.dir==='H' ? p.col+i   : p.col;
+      let k = keyM(f,c);
+      let val = mapa[k] && mapa[k].inputs[0] ? mapa[k].inputs[0].value : '';
+      palabraUsuario += val;
+    }
+
+    if(palabraUsuario.trim() !== '') algunaRespuesta = true;
+
+    if(palabraUsuario === p.respuesta){
+      correctas++;
+      // Pintar celdas en verde
+      for(let i = 0; i < p.respuesta.length; i++){
+        let f = p.dir==='H' ? p.fila    : p.fila+i;
+        let c = p.dir==='H' ? p.col+i   : p.col;
+        let celda = document.getElementById('celda-'+keyM(f,c));
+        if(celda) celda.classList.add('correcta');
+      }
+      // Tachar pista
+      let pDiv = document.getElementById('pista-'+p.dir+'-'+p.num);
+      if(pDiv) pDiv.classList.add('resuelta');
+    } else if(palabraUsuario.trim() !== ''){
+      // Solo pintar rojo si el usuario puso algo
+      for(let i = 0; i < p.respuesta.length; i++){
+        let f = p.dir==='H' ? p.fila    : p.fila+i;
+        let c = p.dir==='H' ? p.col+i   : p.col;
+        let inp = mapa[keyM(f,c)] ? mapa[keyM(f,c)].inputs[0] : null;
+        if(inp && inp.value !== ''){
+          let celda = document.getElementById('celda-'+keyM(f,c));
+          // Solo rojo si esta celda tiene un error que no fue ya marcada verde
+          if(celda && !celda.classList.contains('correcta')) celda.classList.add('incorrecta');
+        }
+      }
+    }
+  });
+
+  if(!algunaRespuesta){
+    Swal.fire({ title:'¡Ups!', text:'Aún no escribiste ninguna respuesta.', icon:'warning', confirmButtonText:'OK' });
+    return;
+  }
+
+  if(correctas === totalPalabras){
+    let nombre = getCookie('crucigrama_nombre') || 'Jugador';
+    Swal.fire({
+      title: '¡Felicidades, ' + nombre + '! 🎉',
+      text: '¡Completaste el crucigrama perfectamente!',
+      icon: 'success',
+      confirmButtonText: '¡Genial!'
+    });
+  } else {
+    Swal.fire({
+      title: 'Revisión completada',
+      html: 'Palabras correctas: <strong>' + correctas + ' / ' + totalPalabras + '</strong><br>Las correctas están en verde, las incorrectas en rojo.',
+      icon: correctas > totalPalabras/2 ? 'info' : 'error',
+      confirmButtonText: 'Seguir intentando'
+    });
+  }
+}
+
+// ─── Limpiar ───────────────────────────────────
+function limpiar(){
+  Swal.fire({
+    title: '¿Limpiar todo?',
+    text: 'Se borrarán todas tus respuestas.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Sí, limpiar',
+    cancelButtonText: 'Cancelar'
+  }).then(function(r){
+    if(!r.isConfirmed) return;
+    Object.keys(mapa).forEach(function(k){
+      if(mapa[k].inputs[0]){
+        mapa[k].inputs[0].value = '';
+      }
+      let celda = document.getElementById('celda-'+k);
+      if(celda) celda.classList.remove('correcta','incorrecta');
+    });
+    document.querySelectorAll('.pista-item').forEach(function(d){ d.classList.remove('resuelta'); });
+    localStorage.removeItem('crucigrama_estado');
+  });
+}
+
+// ─── localStorage (progreso) ───────────────────
+function guardarEstado(){
+  let estado = {};
+  Object.keys(mapa).forEach(function(k){
+    estado[k] = mapa[k].inputs[0] ? mapa[k].inputs[0].value : '';
+  });
+  localStorage.setItem('crucigrama_estado', JSON.stringify(estado));
+}
+
+function cargarEstado(){
+  let raw = localStorage.getItem('crucigrama_estado');
+  if(!raw) return;
+  try {
+    let estado = JSON.parse(raw);
+    Object.keys(estado).forEach(function(k){
+      if(mapa[k] && mapa[k].inputs[0]) mapa[k].inputs[0].value = estado[k];
+    });
+  } catch(e){}
+}
+
+// ─── Cookies (nombre de usuario) ──────────────
+function setCookie(name, value, days){
+  let expires = '';
+  if(days){
+    let d = new Date();
+    d.setTime(d.getTime() + days*24*60*60*1000);
+    expires = '; expires=' + d.toUTCString();
+  }
+  document.cookie = name + '=' + encodeURIComponent(value) + expires + '; path=/';
+}
+
+function getCookie(name){
+  let nameEQ = name + '=';
+  let ca = document.cookie.split(';');
+  for(let i=0; i<ca.length; i++){
+    let c = ca[i].trim();
+    if(c.indexOf(nameEQ)===0) return decodeURIComponent(c.substring(nameEQ.length));
+  }
+  return null;
+}
+
+function pedirNombre(){
+  Swal.fire({
+    title: '¿Cómo te llamas?',
+    input: 'text',
+    inputPlaceholder: 'Tu nombre',
+    inputValue: getCookie('crucigrama_nombre') || '',
+    showCancelButton: true,
+    confirmButtonText: 'Guardar',
+    cancelButtonText: 'Cancelar',
+    inputValidator: function(v){
+      if(!v.trim()) return 'Por favor escribe tu nombre.';
+    }
+  }).then(function(r){
+    if(r.isConfirmed && r.value.trim()){
+      setCookie('crucigrama_nombre', r.value.trim(), 30);
+      actualizarSaludo();
+    }
+  });
+}
+
+function actualizarSaludo(){
+  let nombre = getCookie('crucigrama_nombre');
+  document.getElementById('saludo').textContent =
+    nombre ? '¡Hola, ' + nombre + '! Completa el crucigrama.' : 'Completa el crucigrama.';
+}
+
+// ─── Arrancar ──────────────────────────────────
+renderGrid();
+renderPistas();
+cargarEstado();
+actualizarSaludo();
+
+// Si es la primera vez, pedir nombre
+if(!getCookie('crucigrama_nombre')){
+  setTimeout(function(){
+    Swal.fire({
+      title: '👋 ¡Bienvenido!',
+      text: '¿Cómo te llamas? Guardaremos tu nombre para la próxima vez.',
+      input: 'text',
+      inputPlaceholder: 'Tu nombre',
+      confirmButtonText: 'Empezar',
+      allowOutsideClick: false,
+      inputValidator: function(v){
+        if(!v.trim()) return 'Escribe tu nombre para continuar.';
+      }
+    }).then(function(r){
+      if(r.isConfirmed && r.value.trim()){
+        setCookie('crucigrama_nombre', r.value.trim(), 30);
+        actualizarSaludo();
+      }
+    });
+  }, 400);
+}
+</script>
+</body>
+</html>

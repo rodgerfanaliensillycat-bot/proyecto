@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Quiz de Cultura General</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f5f5f5;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    .pregunta {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .pregunta p {
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .pregunta label {
+      display: block;
+      margin: 6px 0;
+      cursor: pointer;
+    }
+
+    /* Colores de correcto e incorrecto */
+    .pregunta.correcta {
+      border-left: 6px solid #4CAF50;
+      background: #f0fff0;
+    }
+
+    .pregunta.incorrecta {
+      border-left: 6px solid #e53935;
+      background: #fff0f0;
+    }
+
+    .label-correcto {
+      color: #2e7d32;
+      font-weight: bold;
+    }
+
+    .label-incorrecto {
+      color: #c62828;
+      font-weight: bold;
+    }
+
+    button {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      background: #4CAF50;
+      color: white;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    #btnReiniciar {
+      background: #1976D2;
+      margin-top: 16px;
+      display: none;
+    }
+
+    #btnReiniciar:hover {
+      background: #1565C0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Quiz de Cultura General</h1>
+
+  <form id="quiz">
+
+    <div class="pregunta" id="preg1">
+      <p>1. ¿Cuál es el planeta más grande del sistema solar?</p>
+      <label><input type="radio" name="p1" value="a"> Saturno</label>
+      <label><input type="radio" name="p1" value="b"> Neptuno</label>
+      <label><input type="radio" name="p1" value="c"> Júpiter</label>
+      <label><input type="radio" name="p1" value="d"> Urano</label>
+    </div>
+
+    <div class="pregunta" id="preg2">
+      <p>2. ¿En qué año llegó el ser humano a la Luna por primera vez?</p>
+      <label><input type="radio" name="p2" value="a"> 1965</label>
+      <label><input type="radio" name="p2" value="b"> 1969</label>
+      <label><input type="radio" name="p2" value="c"> 1972</label>
+      <label><input type="radio" name="p2" value="d"> 1971</label>
+    </div>
+
+    <div class="pregunta" id="preg3">
+      <p>3. ¿Cuál es el río más largo del mundo?</p>
+      <label><input type="radio" name="p3" value="a"> Amazonas</label>
+      <label><input type="radio" name="p3" value="b"> Yangtze</label>
+      <label><input type="radio" name="p3" value="c"> Misisipi</label>
+      <label><input type="radio" name="p3" value="d"> Nilo</label>
+    </div>
+
+    <div class="pregunta" id="preg4">
+      <p>4. ¿Quién pintó "La Noche Estrellada"?</p>
+      <label><input type="radio" name="p4" value="a"> Pablo Picasso</label>
+      <label><input type="radio" name="p4" value="b"> Claude Monet</label>
+      <label><input type="radio" name="p4" value="c"> Vincent van Gogh</label>
+      <label><input type="radio" name="p4" value="d"> Salvador Dalí</label>
+    </div>
+
+    <div class="pregunta" id="preg5">
+      <p>5. ¿Cuál es el elemento químico con símbolo "Au"?</p>
+      <label><input type="radio" name="p5" value="a"> Plata</label>
+      <label><input type="radio" name="p5" value="b"> Aluminio</label>
+      <label><input type="radio" name="p5" value="c"> Oro</label>
+      <label><input type="radio" name="p5" value="d"> Cobre</label>
+    </div>
+
+    <div class="pregunta" id="preg6">
+      <p>6. ¿En qué continente se encuentra el desierto del Sahara?</p>
+      <label><input type="radio" name="p6" value="a"> Asia</label>
+      <label><input type="radio" name="p6" value="b"> América del Sur</label>
+      <label><input type="radio" name="p6" value="c"> Australia</label>
+      <label><input type="radio" name="p6" value="d"> África</label>
+    </div>
+
+    <div class="pregunta" id="preg7">
+      <p>7. ¿Quién escribió "Don Quijote de la Mancha"?</p>
+      <label><input type="radio" name="p7" value="a"> Gabriel García Márquez</label>
+      <label><input type="radio" name="p7" value="b"> Miguel de Cervantes</label>
+      <label><input type="radio" name="p7" value="c"> Lope de Vega</label>
+      <label><input type="radio" name="p7" value="d"> Francisco de Quevedo</label>
+    </div>
+
+    <div class="pregunta" id="preg8">
+      <p>8. ¿Cuántos huesos tiene el cuerpo humano adulto?</p>
+      <label><input type="radio" name="p8" value="a"> 206</label>
+      <label><input type="radio" name="p8" value="b"> 195</label>
+      <label><input type="radio" name="p8" value="c"> 220</label>
+      <label><input type="radio" name="p8" value="d"> 185</label>
+    </div>
+
+    <div class="pregunta" id="preg9">
+      <p>9. ¿Cuál es la capital de Australia?</p>
+      <label><input type="radio" name="p9" value="a"> Sídney</label>
+      <label><input type="radio" name="p9" value="b"> Melbourne</label>
+      <label><input type="radio" name="p9" value="c"> Canberra</label>
+      <label><input type="radio" name="p9" value="d"> Brisbane</label>
+    </div>
+
+    <div class="pregunta" id="preg10">
+      <p>10. ¿A qué velocidad viaja la luz en el vacío (aproximadamente)?</p>
+      <label><input type="radio" name="p10" value="a"> 150,000 km/s</label>
+      <label><input type="radio" name="p10" value="b"> 300,000 km/s</label>
+      <label><input type="radio" name="p10" value="c"> 450,000 km/s</label>
+      <label><input type="radio" name="p10" value="d"> 250,000 km/s</label>
+    </div>
+
+    <button type="submit">Ver resultado</button>
+    <button type="button" id="btnReiniciar" onclick="reiniciar()">Reiniciar quiz</button>
+
+  </form>
+
+  <script>
+    // Respuestas correctas
+    const respuestas = {
+      p1:  'c',  // Júpiter
+      p2:  'b',  // 1969
+      p3:  'd',  // Nilo
+      p4:  'c',  // Van Gogh
+      p5:  'c',  // Oro
+      p6:  'd',  // África
+      p7:  'b',  // Cervantes
+      p8:  'a',  // 206
+      p9:  'c',  // Canberra
+      p10: 'b'   // 300,000 km/s
+    };
+
+    document.getElementById('quiz').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      let puntaje = 0;
+
+      for (let pregunta in respuestas) {
+        let numero = pregunta.replace('p', '');
+        let divPregunta = document.getElementById('preg' + numero);
+        let seleccion = document.querySelector('input[name="' + pregunta + '"]:checked');
+
+        // Quitar clases previas
+        divPregunta.classList.remove('correcta', 'incorrecta');
+
+        // Quitar etiquetas previas de correcto/incorrecto
+        let etiquetaVieja = divPregunta.querySelector('.etiqueta-resultado');
+        if (etiquetaVieja) etiquetaVieja.remove();
+
+        if (seleccion && seleccion.value === respuestas[pregunta]) {
+          // Correcta
+          puntaje++;
+          divPregunta.classList.add('correcta');
+
+          let etiqueta = document.createElement('p');
+          etiqueta.className = 'etiqueta-resultado label-correcto';
+          etiqueta.textContent = '✔ ¡Correcto!';
+          divPregunta.appendChild(etiqueta);
+
+        } else {
+          // Incorrecta
+          divPregunta.classList.add('incorrecta');
+
+          // Buscar el texto de la respuesta correcta
+          let inputCorrecto = divPregunta.querySelector('input[value="' + respuestas[pregunta] + '"]');
+          let textoCorrecto = inputCorrecto ? inputCorrecto.parentElement.textContent.trim() : '';
+
+          let etiqueta = document.createElement('p');
+          etiqueta.className = 'etiqueta-resultado label-incorrecto';
+          etiqueta.textContent = '✘ Incorrecto — La respuesta correcta es: ' + textoCorrecto;
+          divPregunta.appendChild(etiqueta);
+        }
+
+        // Deshabilitar los radio buttons
+        let radios = divPregunta.querySelectorAll('input[type="radio"]');
+        radios.forEach(function(r) { r.disabled = true; });
+      }
+
+      // Guardar en sessionStorage
+      sessionStorage.setItem('resultado', puntaje);
+
+      // Mostrar con SweetAlert
+      Swal.fire({
+        title: '¡Resultado!',
+        text: 'Obtuviste ' + puntaje + ' de 10 respuestas correctas.',
+        icon: 'success',
+        confirmButtonText: 'Aceptar'
+      });
+
+      // Ocultar botón de enviar y mostrar botón de reiniciar
+      document.querySelector('button[type="submit"]').style.display = 'none';
+      document.getElementById('btnReiniciar').style.display = 'block';
+    });
+
+    function reiniciar() {
+      // Limpiar el formulario
+      document.getElementById('quiz').reset();
+
+      // Quitar colores y etiquetas de cada pregunta
+      for (let pregunta in respuestas) {
+        let numero = pregunta.replace('p', '');
+        let divPregunta = document.getElementById('preg' + numero);
+
+        divPregunta.classList.remove('correcta', 'incorrecta');
+
+        let etiqueta = divPregunta.querySelector('.etiqueta-resultado');
+        if (etiqueta) etiqueta.remove();
+
+        // Habilitar los radio buttons de nuevo
+        let radios = divPregunta.querySelectorAll('input[type="radio"]');
+        radios.forEach(function(r) { r.disabled = false; });
+      }
+
+      // Mostrar botón de enviar y ocultar el de reiniciar
+      document.querySelector('button[type="submit"]').style.display = 'block';
+      document.getElementById('btnReiniciar').style.display = 'none';
+
+      // Subir al inicio
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+
+</body>
+</html>
